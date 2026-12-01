@@ -155,7 +155,7 @@ services:
     environment:
       MU_NETWORK: ldes-consumers
       MODE: "${MODE:-production}"
-      CONSUMER_IMAGE: redpencil/ldes-consumer:feature-mu-auth-scope-support
+      CONSUMER_IMAGE: redpencil/ldes-consumer:feature-ldes-client-0.6.2
       COMPOSE_PROJECT: "vocabserver-app"
       REMOVE_CONTAINERS_ON_DELETE: "true" # delete containers if dataset gets deleted
       CONSUMER_STATE_DIR: "$PWD/data/consumers"
