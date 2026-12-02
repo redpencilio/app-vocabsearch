@@ -203,7 +203,7 @@ def process_delta():
         == "http://redpencil.data.gift/id/concept/JobStatus/scheduled"
     ]
     if not task_triples:
-        return "Can't do anything with this delta. Skipping.", 500
+        return "Can't do anything with this delta. Skipping.", 204
 
     thread = threading.Thread(target=run_tasks)
     thread.start()
