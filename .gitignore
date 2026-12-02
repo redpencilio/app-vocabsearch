@@ -15,6 +15,7 @@
 
 # Search
 /data/elasticsearch
+/data/search
 /config/search/update-handler.store
 
 docker-compose.override.yml

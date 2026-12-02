@@ -27,7 +27,7 @@ services:
     restart: always
     logging: *default-logging
   delta-notifier:
-    image: semtech/mu-delta-notifier:0.4.0
+    image: nvdk/mu-delta-notifier:feature-metrics
     volumes:
       - ./config/delta:/config
     restart: always
@@ -79,9 +79,10 @@ services:
     restart: always
     logging: *default-logging
   search:
-    image: semtech/mu-search:0.12.1
+    image: semtech/mu-search:feature-metrics-endpoint
     volumes:
       - ./config/search:/config
+      - ./data/search:/data
     restart: always
     logging: *default-logging
     environment:
