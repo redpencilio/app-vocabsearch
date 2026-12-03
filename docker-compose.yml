@@ -150,6 +150,7 @@ services:
     logging: *default-logging
   webcomponent:
     image: ghcr.io/vlizbe/vocabserver-webcomponent:${BUILD_TAG:-latest}
+    restart: always
   ldes-consumer-manager:
     image: redpencil/ldes-consumer-manager:feature-state-volumes
     environment:
@@ -175,6 +176,8 @@ services:
       MU_SPARQL_DIRECT_UPDATEPOINT:  "http://triplestore:8890/sparql"
     volumes:
       - ./data/files:/share
+    restart: always
+    logging: *default-logging
 networks:
   ldes-consumers:
     name: ldes-consumers

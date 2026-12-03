@@ -52,6 +52,8 @@ services:
       LOG_LEVEL: "DEBUG"
   uuid-generation:
     restart: no
+  webcomponent:
+    restart: no
   ldes-consumer-manager:
     restart: no
     environment:
