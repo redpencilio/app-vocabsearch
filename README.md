@@ -22,37 +22,7 @@ A demo is currently available on https://vocabsearch.redpencil.io/ .
 ## Setting up the backend
 
 ### Prerequisites
-The backend was tested on ubuntu 20.04 and requires both docker and docker-compose to be installed.
-
-This can be done with the following script:
-
-NOTE: as of June 2023 `docker-compose` is deprecated and replaced by the `docker compose` command that is now part of docker. The steps for docker-compose in the script below can be skipped.
-
-
-```sh
-# update system
-apt update > /dev/null &&  apt upgrade -y
-
-# docker
-apt install -y apt-transport-https ca-certificates curl software-properties-common
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg |  apt-key add -
-add-apt-repository \
-     "deb [arch=amd64] https://download.docker.com/linux/ubuntu \
-   $(lsb_release -cs) \
-   stable"
-apt update > /dev/null
-apt -y install docker-ce
-docker run --rm hello-world
-
-# docker-compose
-curl -L https://github.com/docker/compose/releases/download/1.28.2/docker-compose-$(uname -s)-$(uname -m) -o /usr/local/bin/docker-compose
-curl -L https://raw.githubusercontent.com/docker/compose/1.28.2/contrib/completion/bash/docker-compose -o /etc/bash_completion.d/docker-compose
-chmod +x /usr/local/bin/docker-compose
-
-# dr and drc auto completion
-echo "complete -F _docker_compose drc" >> /etc/bash_completion.d/docker-compose
-echo "complete -F _docker dr" >> /usr/share/bash-completion/completions/docker
-```
+The backend was tested on ubuntu 26.04 and requires docker 20.10.13+ to be installed.
 
 ### installation of the backend
 ```sh
@@ -60,7 +30,7 @@ echo "complete -F _docker dr" >> /usr/share/bash-completion/completions/docker
   git clone https://github.com/vlizBE/vocabserver-app.git
   # start the backend
   cd vocabsearch-app
-  docker-compose up
+  docker compose up
 ```
 
 ### configuration and reverse proxy
@@ -97,9 +67,10 @@ Updating typically involves the following steps:
 In some cases it can be useful to fully reset the application. This can easily be done with the following steps:
 
 1. `docker compose down` stop and remove all existing services (and their ephimeral state)
-2. `rm -rf ./data ./config/search/update-handler.store` remove all state
-3. `git checkout ./data` restore initial state from repository
-4. `docker compose up -d` create and start all services in detached mode
+2. `docker stop $(docker ps --filter "label=io.redpencil.ldes-consumer-manager -q) && docker rm $(docker ps --filter "label=io.redpencil.ldes-consumer-manager -q)` stop and remove all ldes-consumer services
+3. `rm -rf ./data` remove all state
+4. `git checkout ./data` restore initial state from repository
+5. `docker compose up -d` create and start all services in detached mode
 
 ### recreate search indexes (after updating config)
 This can be done by running the `./scripts/reset-elastic.sh` script
@@ -127,19 +98,19 @@ Receives updates from the database (via the authorization layer) and forwards th
 
 
 ### Authorization
-Repository: https://github.com/mu-semtech/mu-authorization/
+Repository: https://github.com/mu-semtech/sparql-parser/
 
 The SPARQL endpoint authorization service (SEAS) is a layer that is placed in front of a SPARQL endpoint and that rewrites queries on this endpoint based on the session information of the user and the access rights on the data.
 
 The idea is that data is organized into graphs and the access to these graphs is restricted to a certain set of roles. Each set of roles is associated with a group. When an INSERT query is sent to the SPARQL endpoint it is intercepted by SEAS. SEAS then loops through its different group specifications and, per specification, distributes the triples across different graphs when they match the graph's constraint. When a service later tries to read data through SEAS, the session is examined and the access criterion of every group is evaluated. If the user has access to the group, the service is allowed to read from the group's graph.
 
 ### Dispatcher
-Repository: https://github.com/mu-semtech/mu-identifier
+Repository: https://github.com/mu-semtech/mu-dispatcher
 Core microservice for dispatching requests to the preferred microservice.
 The mu-dispatcher is one of the core elements in the semantic.works architecture. This service will dispatch requests to other microservices based on the incoming request path. You can run the service through docker, but you probably want to configure it using mu-project so it uses your own configuration.
 
 ### Identifier
-Repository: https://github.com/mu-semtech/mu-dispatcher
+Repository: https://github.com/mu-semtech/mu-identifier
 An HTTP proxy for identifying sessions so microservices can act on them.
 
 The mu-identifier doesn't have much information on the user's session. It identifies a specific Browser Agent (a specific browser on a specific device) so other services can attach information to them. The session identifier is passed through the MU-SESSION-ID header to the backend services. The identifier is also responsible for other things in which we detect the user, currently caching the access rights of the current user.
@@ -175,6 +146,18 @@ This service uses a consumer (based on https://github.com/TREEcg/event-stream-cl
 NOTE: in this stack these containers are managed by the ldes-consumer-manager.
 
 ## monitoring and logging
+
+### Monitoring dashboard
+
+A separate Docker compose file is included that, when used, includes the prometheus and json-exporter services to gather data and a grafana service to generate configurable dashboards based on the data.
+The included configuration files should provide visibility on the performance and error rates of the services.
+
+This can be included by passing the `docker-compose.monitoring.yml` to `docker compose` with the `-f` flag, or by setting the COMPOSE_FILE env var in the `.env` file:
+
+```
+COMPOSE_FILE=docker-compose.yml:docker-compose.monitoring.yml:docker-compose.override.yml
+```
+
 #### Finding out which service returned an error
 `./config/dispatcher/dispatcher.ex` has the dispatcher configuration. The dispatcher forwards requests to specific services. Find out to which service your request was forwarded and check the logs of the specific service.
 
@@ -205,7 +188,7 @@ Check the logs of the content-unification service for errors : `docker compose l
 The `ldes-consumer-manager` creates new docker containers on the host machine to harvest and process LDES feeds.
 You can list all the containers created by the manager using the following command:
 ```
-docker ps -a --filter "io.redpencil.ldes-consumer-manager"
+docker ps -a --filter "label=io.redpencil.ldes-consumer-manager"
 ```
 
 You can check the log of the containers with the command `docker logs <container-name>`
