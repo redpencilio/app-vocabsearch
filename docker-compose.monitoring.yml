@@ -13,6 +13,7 @@ services:
     command: ["--config.file=/config.yml"]
     labels:
       - "logging=true"
+    restart: always
     logging: *default-logging
 
   prometheus:
@@ -22,6 +23,7 @@ services:
       - prometheus-data:/prometheus
     labels:
       - "logging=true"
+    restart: always
     logging: *default-logging
 
   grafana:
@@ -41,6 +43,7 @@ services:
       - grafana-data:/var/lib/grafana
     labels:
       - "logging=true"
+    restart: always
     logging: *default-logging
     # Uncomment/override to make accessible without needing to tunnel ports
     # ports:

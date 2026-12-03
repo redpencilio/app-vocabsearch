@@ -68,3 +68,12 @@ services:
     # that should be in the setup script | same exposed port as graphdb
     ports:
       - 3034:80
+  # Uncomment (or add to overrides) if using monitoring set-up
+  # grafana:
+  #   ports:
+  #     - "3000:3000"
+  #   restart: no
+  # prometheus:
+  #   restart: no
+  # json-exporter:
+  #   restart: no
