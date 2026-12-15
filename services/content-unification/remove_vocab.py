@@ -87,6 +87,9 @@ def run_vocab_delete_operation(vocab_uri):
     remove_files(vocab_uri, VOCAB_GRAPH)
     update_sudo(remove_vocab_data_dumps(vocab_uri, VOCAB_GRAPH), max_retries=0)
 
+    update_sudo(remove_vocab_non_delete_jobs(vocab_uri, VOCAB_GRAPH))
+    update_sudo(remove_vocab_source_datasets(vocab_uri, VOCAB_GRAPH))
+    remove_vocab_source_dataset_graphs(vocab_uri, VOCAB_GRAPH)
     # concepts may return too many results in mu-auth internal construct. Batch it here.
     while True:
         batch = query(select_vocab_concepts_batch(vocab_uri, VOCAB_GRAPH), sudo=True)
@@ -98,13 +101,12 @@ def run_vocab_delete_operation(vocab_uri):
                 update_sudo(query_string, max_retries=0)
         else:
             break
-    update_sudo(remove_vocab_non_delete_jobs(vocab_uri, VOCAB_GRAPH))
+    update_sudo(remove_vocab_source_dataset_links(vocab_uri, VOCAB_GRAPH))
     # We can't delete all of these as we're currently deleting, but we need to remove failed ones as
     # when importing configs, the vocab URI is re-used, so there will appear to be already failed
     # jobs just after import
-    update_sudo(remove_vocab_failed_delete_jobs(vocab_uri, VOCAB_GRAPH))
+    update_sudo(remove_vocab_failed_delete_tasks(vocab_uri, VOCAB_GRAPH))
     update_sudo(remove_vocab_partitions(vocab_uri, VOCAB_GRAPH))
-    update_sudo(remove_vocab_source_datasets(vocab_uri, VOCAB_GRAPH))
     update_sudo(remove_vocab_mapping_shape(vocab_uri, VOCAB_GRAPH))
 
     update_sudo(start_vocab_delete_wait_task(vocab_uri, TASKS_GRAPH), max_retries=0)
@@ -193,16 +195,15 @@ WHERE {
 
 
 def remove_vocab_source_datasets(vocab_uri: str, graph: str) -> str:
-    # ignore <http://mu.semte.ch/vocabularies/ext/datasetGraph> as this is used by 
+    # ignore <http://mu.semte.ch/vocabularies/ext/datasetGraph> for now as this is used by
     # ldes-consumer-manager and it expects to read this after deleting a <http://rdfs.org/ns/void#Dataset>
-    # TODO: should this be fixed in ldes-consumer-manager, as now this data is kept in database indefinitely?
+    # TODO: ideally the graph could be taken from the delta instead of needing to keep it in the
+    # triplestore. This would remove the need to do the delete in 2 steps.
     query_template = Template("""
 PREFIX ext: <http://mu.semte.ch/vocabularies/ext/>
-PREFIX mu: <http://mu.semte.ch/vocabularies/core/>
 
 WITH $graph
 DELETE {
-    ?vocab ext:sourceDataset ?sourceDataset .
     ?sourceDataset ?sourceDatasetPred ?sourceDatasetObj .
 }
 WHERE {
@@ -217,6 +218,56 @@ WHERE {
         vocab=sparql_escape_uri(vocab_uri),
     )
     return query_string
+
+
+def remove_vocab_source_dataset_links(vocab_uri: str, graph: str) -> str:
+    query_template = Template("""
+PREFIX ext: <http://mu.semte.ch/vocabularies/ext/>
+
+WITH $graph
+DELETE {
+    ?vocab ext:sourceDataset ?sourceDataset .
+    ?sourceDataset <http://mu.semte.ch/vocabularies/ext/datasetGraph> ?sourceDatasetObj .
+}
+WHERE {
+    $vocab a ext:VocabularyMeta ;
+        ext:sourceDataset ?sourceDataset .
+    ?sourceDataset <http://mu.semte.ch/vocabularies/ext/datasetGraph> ?sourceDatasetObj.
+}
+    """)
+    query_string = query_template.substitute(
+        graph=sparql_escape_uri(graph),
+        vocab=sparql_escape_uri(vocab_uri),
+    )
+    return query_string
+
+
+def remove_vocab_source_dataset_graphs(vocab_uri: str, graph: str) -> None:
+    graph_query_template = Template("""
+PREFIX ext: <http://mu.semte.ch/vocabularies/ext/>
+
+SELECT ?sourceDatasetGraph
+WHERE {
+    GRAPH $graph {
+        $vocab a ext:VocabularyMeta ;
+            ext:sourceDataset ?sourceDataset .
+        ?sourceDataset ext:datasetGraph ?sourceDatasetGraph.
+    }
+}
+    """)
+    graph_query_res = query(graph_query_template.substitute(
+        graph=sparql_escape_uri(graph),
+        vocab=sparql_escape_uri(vocab_uri),
+    ), sudo=True)
+    bindings = graph_query_res["results"]["bindings"]
+    if len(bindings) >= 1:
+        for binding in bindings:
+            graph_to_drop = binding["sourceDatasetGraph"]["value"]
+            logger.info(f"Dropping graph {graph_to_drop}")
+            drop_graph(graph_to_drop)
+    else:
+        logger.warning(f"Unable to find graph while deleting dataset. Perhaps this is from a dump file: {vocab_uri}")
+    return
 
 
 def remove_vocab_non_delete_jobs(vocab_uri: str, graph: str) -> str:
@@ -249,9 +300,11 @@ WHERE {
         ext:MetadataExtractionJob
     }
     ?task ?taskPred ?taskObj .
-    ?task dct:isPartOf ?job .
-    ?job a cogs:Job .
-    ?job ?jobPred ?jobObj .
+    OPTIONAL {
+        ?task dct:isPartOf ?job .
+        ?job a cogs:Job .
+        ?job ?jobPred ?jobObj .
+    }
 }
     """)
     query_string = query_template.substitute(
@@ -261,7 +314,7 @@ WHERE {
     return query_string
 
 
-def remove_vocab_failed_delete_jobs(vocab_uri: str, graph: str) -> str:
+def remove_vocab_failed_delete_tasks(vocab_uri: str, graph: str) -> str:
     query_template = Template("""
 PREFIX dct: <http://purl.org/dc/terms/>
 PREFIX cogs: <http://vocab.deri.ie/cogs#>
@@ -273,7 +326,6 @@ WITH $graph
 
 DELETE {
     ?task ?taskPred ?taskObj .
-    ?job ?jobPred ?jobObj .
 }
 WHERE {
     BIND ($vocab AS ?vocab)
@@ -291,9 +343,6 @@ WHERE {
     }
     ?task adms:status $status.
     ?task ?taskPred ?taskObj .
-    ?task dct:isPartOf ?job .
-    ?job a cogs:Job .
-    ?job ?jobPred ?jobObj .
 }
     """)
     query_string = query_template.substitute(
