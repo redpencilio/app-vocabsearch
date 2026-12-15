@@ -109,9 +109,10 @@ SELECT (?uuid as ?id) ?status ?created ?used ?operation WHERE {
     GRAPH $graph {
         $task_uri a task:Task ;
             dct:created ?created ;
-            adms:status <http://redpencil.data.gift/id/concept/JobStatus/scheduled> ;
+            adms:status ?status ;
             task:operation ?operation ;
             mu:uuid ?uuid .
+        VALUES ?status {$statuses}
         OPTIONAL { $task_uri task:inputContainer/ext:content ?used }
     }
 }
@@ -121,6 +122,7 @@ LIMIT 1
     query_string = query_template.substitute(
         graph=sparql_escape_uri(graph) if graph else "?g",
         task_uri=sparql_escape_uri(task_uri),
+        statuses=f"{sparql_escape_uri(STATUS_BUSY)} {sparql_escape_uri(STATUS_SCHEDULED)}",
     )
     return query_string
 
@@ -168,10 +170,11 @@ PREFIX ext: <http://mu.semte.ch/vocabularies/ext/>
 SELECT DISTINCT (?task as ?uri) (?uuid as ?id) ?created WHERE {
     GRAPH $graph {
         ?task a task:Task ;
-            adms:status <http://redpencil.data.gift/id/concept/JobStatus/scheduled> ;
+            adms:status ?status ;
             dct:created ?created ;
             task:operation $operation ;
             mu:uuid ?uuid .
+        VALUES ?status {$statuses}
         $task_contents_triples
     }
 }
@@ -189,6 +192,7 @@ SELECT DISTINCT (?task as ?uri) (?uuid as ?id) ?created WHERE {
         graph=sparql_escape_uri(graph) if graph else "?g",
         operation=sparql_escape_uri(operation),
         task_contents_triples=task_contents,
+        statuses=f"{sparql_escape_uri(STATUS_BUSY)} {sparql_escape_uri(STATUS_SCHEDULED)}",
     )
     return query_string
 
