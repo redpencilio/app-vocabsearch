@@ -298,6 +298,7 @@ def run_scheduled_tasks():
                     lambda sources: [run_vocab_unification(sources[0])],
                     lambda query_string: query(query_string, sudo=True),
                     lambda update_string: update_sudo(update_string, max_retries=0),
+                    thread=True,
                 )
             elif task_operation == FILTER_COUNT_OPERATION:
                 logger.debug(f"Running task {task_uri}, operation {task_operation}")
@@ -318,6 +319,7 @@ def run_scheduled_tasks():
                     lambda sources: [run_vocab_delete_operation(sources[0])],
                     lambda query_string: query(query_string, sudo=True),
                     lambda update_string: update_sudo(update_string, max_retries=0),
+                    thread=True,
                 )
             elif task_operation == VOCAB_DELETE_WAIT_OPERATION:
                 logger.debug(f"Running task {task_uri}, operation {task_operation}")
@@ -330,6 +332,8 @@ def run_scheduled_tasks():
                     lambda update_string: update_sudo(update_string, max_retries=0),
                     thread=True
                 )
+            else:
+                raise Exception(f"Unknown task type! {task_operation}")
     finally:
         running_tasks_lock.release()
 
