@@ -149,14 +149,15 @@ services:
     image: ghcr.io/vlizbe/vocabserver-webcomponent:${BUILD_TAG:-latest}
     restart: always
   ldes-consumer-manager:
-    image: redpencil/ldes-consumer-manager:feature-state-volumes
+    image: redpencil/ldes-consumer-manager:feature-batch-support
     environment:
       MU_NETWORK: ldes-consumers
       MODE: "${MODE:-production}"
-      CONSUMER_IMAGE: redpencil/ldes-consumer:feature-ldes-client-0.6.2
+      CONSUMER_IMAGE: redpencil/ldes-consumer:feature-support-batch-processing-members
       COMPOSE_PROJECT: "vocabserver-app"
       REMOVE_CONTAINERS_ON_DELETE: "true" # delete containers if dataset gets deleted
       CONSUMER_STATE_DIR: "$PWD/data/consumers"
+      CONSUMER_BATCH_SIZE: 100
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock"
     restart: always
